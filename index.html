@@ -1959,6 +1959,31 @@ function honk() {
   o.connect(g); g.connect(actx.destination);
   o.start(); o.stop(actx.currentTime + 0.34);
 }
+function chime(notes, vol, gap) {
+  initAudio();
+  if (!actx || muted) return;
+  var t0 = actx.currentTime + 0.01, step = gap || 0.085;
+  for (var i = 0; i < notes.length; i++) {
+    var o = actx.createOscillator(), g = actx.createGain(), st = t0 + i * step;
+    o.type = 'triangle'; o.frequency.value = notes[i];
+    g.gain.setValueAtTime(0.0001, st);
+    g.gain.exponentialRampToValueAtTime(vol || 0.13, st + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, st + 0.24);
+    o.connect(g); g.connect(actx.destination);
+    o.start(st); o.stop(st + 0.27);
+  }
+}
+function buzz() {
+  initAudio();
+  if (!actx || muted) return;
+  var o = actx.createOscillator(), g = actx.createGain();
+  o.type = 'sawtooth'; o.frequency.value = 150;
+  g.gain.setValueAtTime(0.0001, actx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.1, actx.currentTime + 0.03);
+  g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + 0.3);
+  o.connect(g); g.connect(actx.destination);
+  o.start(); o.stop(actx.currentTime + 0.32);
+}
 document.addEventListener('pointerdown', function () { initAudio(); if (actx && actx.state === 'suspended') actx.resume(); }, { once: false });
 
 /* ---------- physics ---------- */
@@ -2271,12 +2296,14 @@ function acceptJob() {
   setCargo(JOB.type === 'passenger' ? 'passenger' : JOB.type === 'food' ? 'food' : 'parcel');
   var names = { passenger: 'راكب', food: 'طلب أكل', timed: 'مشوار مستعجل' };
   toast('استلمت ' + names[JOB.type] + ' — ودّيه ' + JOB.to.name, 3000);
+  chime([520, 660], 0.1);
   save();
   syncMissionUI(true);
 }
 function failJob(why) {
   if (!JOB) return;
   toast(why, 3000);
+  buzz();
   clearCargo();
   JOB = null;
   offerTimer = 3.5;
@@ -2294,6 +2321,7 @@ function completeJob() {
   var before = chapterIndex();
   clearCargo();
   toast('وصلت ' + JOB.to.name + ' +' + total + ' جنيه' + (bonus ? ' (بونص وقت)' : ''), 3200);
+  chime([660, 880, 1174, 1568], 0.14, 0.075);
   JOB = null;
   offerTimer = 2.5;
   if (chapterIndex() > before) {
@@ -2326,6 +2354,7 @@ function repair() {
   if (P.money < cost) { toast('مش معاك فلوس كفاية', 2000); return; }
   P.money -= cost; P.damage = 0;
   toast('تصليح كامل -' + cost + ' جنيه', 2200);
+  chime([392, 523], 0.1);
   save(); syncMissionUI(true);
 }
 function buyUpgrade(k) {
@@ -2338,6 +2367,7 @@ function buyUpgrade(k) {
   P.money -= price; P.up[k] = upLevel(k) + 1;
   if (k === 'tank') P.fuel = Math.min(fuelMax(), P.fuel + 30);
   toast(u.n + ' اتطوّر — مستوى ' + P.up[k], 2400);
+  chime([523, 659, 784], 0.12);
   save(); syncMissionUI(true); renderShop();
 }
 
@@ -2558,6 +2588,7 @@ function updateGameplay(dt) {
 
 /* ---------- landmarks: Stanley bridge, Bibliotheca, Qaitbay, Raml Station clock, traffic lights ---------- */
 var updateLights = function () {};
+var lightPhase = 0;   /* 0 green, 1 amber, 2 red — read by the traffic */
 function buildLandmarks() {
   var B = new Builder();      /* stone structures */
   var G = new Builder();      /* glowing bits */
@@ -2680,6 +2711,7 @@ function buildLandmarks() {
     var ph = Math.floor(t / 9) % 3;              /* 0 green, 1 amber, 2 red */
     if (ph === phase) return;
     phase = ph;
+    lightPhase = ph;
     var i2 = 0;
     for (var pi = 0; pi < order.length; pi++) {
       for (var k = 0; k < 3; k++) {
@@ -2709,7 +2741,23 @@ function updateWorld(dt, t) {
   traffic.forEach(function (c) {
     var dx = (P.x - c.o.position.x) * c.dir, dz = Math.abs(P.z - c.lane);
     var blocked = Math.abs(dx) < 9 && dz < 2.7;
-    c.o.position.x += c.dir * c.spd * (blocked ? 0.08 : 1) * dt;
+    var target = blocked ? c.spd * 0.08 : c.spd;
+    /* brake for a red light at the crossing ahead */
+    if (!blocked && lightPhase === 2) {
+      var ahead = 1e9;
+      for (var ci = 0; ci < CROSS.length; ci++) {
+        var dd = (CROSS[ci] - c.o.position.x) * c.dir;
+        if (dd > 0 && dd < ahead) ahead = dd;
+      }
+      if (ahead < 14) {
+        var want = Math.sqrt(Math.max(0, 2 * 3.0 * (ahead - 1.3)));
+        if (want < target) target = want;
+      }
+    }
+    if (c.cur === undefined) c.cur = c.spd;
+    c.cur += (target - c.cur) * Math.min(1, dt * 3.4);
+    if (c.cur < 0.2) c.cur = 0;
+    c.o.position.x += c.dir * c.cur * dt;
     if (c.o.position.x > X1 - 4) c.o.position.x = X0 + 4;
     if (c.o.position.x < X0 + 4) c.o.position.x = X1 - 4;
   });
@@ -2785,7 +2833,7 @@ requestAnimationFrame(loop);
   });
 })();
 
-window.__game = { P: P, input: input, scene: scene, renderer: renderer, camera: camera, tuk: tuk, FX: FX, LAMPS: LAMPS,
+window.__game = { P: P, input: input, scene: scene, renderer: renderer, camera: camera, tuk: tuk, FX: FX, LAMPS: LAMPS, traffic: traffic, lightPhase: function () { return lightPhase; }, CROSS: CROSS, chime: chime,
   get JOB() { return JOB; }, get OFFER() { return OFFER; }, PLACES: PLACES, STATION: STATION, GARAGE: GARAGE,
   acceptJob: acceptJob, completeJob: completeJob, failJob: failJob, newOffer: newOffer, save: save, load: load,
   chapterIndex: chapterIndex, CHAPTERS: CHAPTERS, UPG: UPG, maxSpd: maxSpd, fuelMax: fuelMax,
