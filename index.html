@@ -2096,6 +2096,9 @@ function drawMap() {
   mctx.fillRect(-r, (0 - ROAD_HW - P.z) * s, r * 2, ROAD_HW * 2 * s);
   mctx.fillStyle = '#8d8778';
   mctx.fillRect(-r, (ROAD_HW - P.z) * s, r * 2, 9 * s);
+  /* side street off the Corniche */
+  mctx.fillStyle = '#3b4048';
+  mctx.fillRect((SIDE_X - SIDE_HW - P.x) * s, (0 - P.z) * s, SIDE_HW * 2 * s, SIDE_END * s);
   mctx.fillStyle = '#6f5f4a';
   buildings.forEach(function (b) {
     mctx.fillRect((b.x0 - P.x) * s, (b.z0 - P.z) * s, (b.x1 - b.x0) * s, (b.z1 - b.z0) * s);
