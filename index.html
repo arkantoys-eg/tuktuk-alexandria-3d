@@ -1840,6 +1840,22 @@ function spawnPeople(n) {
   }
 }
 
+/* people walking the side street */
+function spawnSidePeople(n) {
+  for (var i = 0; i < n; i++) {
+    var p = makePerson();
+    var side = i % 2 === 0 ? 1 : -1;
+    var x = SIDE_X + side * (SIDE_HW + 1.15);
+    var z = rnd(BUILD_Z + 6, SIDE_END - 8);
+    var dir = Math.random() < 0.5 ? 1 : -1;
+    p.position.set(x, 0, z);
+    p.rotation.y = dir > 0 ? 0 : Math.PI;
+    p.rotation.y += side > 0 ? Math.PI / 2 : -Math.PI / 2;
+    scene.add(p);
+    people.push({ o: p, dir: dir, spd: rnd(0.8, 1.6), x: x, axis: 'z' });
+  }
+}
+
 /* ---------- traffic ---------- */
 var traffic = [];
 function makeCar(hex) {
@@ -2741,9 +2757,15 @@ function buildLandmarks() {
 /* ---------- world tick ---------- */
 function updateWorld(dt, t) {
   people.forEach(function (p) {
-    p.o.position.x += p.dir * p.spd * dt;
-    if (p.o.position.x > X1 - 6) { p.o.position.x = X0 + 6; }
-    if (p.o.position.x < X0 + 6) { p.o.position.x = X1 - 6; }
+    if (p.axis === 'z') {
+      p.o.position.z += p.dir * p.spd * dt;
+      if (p.o.position.z > SIDE_END - 6) { p.o.position.z = BUILD_Z + 5; }
+      if (p.o.position.z < BUILD_Z + 5) { p.o.position.z = SIDE_END - 6; }
+    } else {
+      p.o.position.x += p.dir * p.spd * dt;
+      if (p.o.position.x > X1 - 6) { p.o.position.x = X0 + 6; }
+      if (p.o.position.x < X0 + 6) { p.o.position.x = X1 - 6; }
+    }
     var u = p.o.userData, ph = t * p.spd * 3.4 + u.phase;
     u.legL.rotation.z = Math.sin(ph) * 0.5;
     u.legR.rotation.z = -Math.sin(ph) * 0.5;
@@ -2887,6 +2909,7 @@ buildLandmarks();
 buildLampFx();
 buildReflector();
 spawnPeople(30);
+spawnSidePeople(7);
 spawnTraffic();
 resize();
 buildComposer();
