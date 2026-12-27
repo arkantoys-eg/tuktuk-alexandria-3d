@@ -37,6 +37,29 @@ html,body{width:100%;height:100%;overflow:hidden;background:#0e1a24;font-family:
 #horn{width:56px;height:56px;border-radius:50%;font-size:12px;background:rgba(255,212,81,.22);border-color:rgba(255,212,81,.6);color:#ffd451}
 #dash{position:absolute;left:-4%;right:-4%;bottom:0;height:26%;background:linear-gradient(180deg,rgba(20,26,32,0),rgba(16,22,28,.55) 34%,rgba(12,17,22,.92));border-top-left-radius:38% 22%;border-top-right-radius:38% 22%;opacity:0;transition:opacity .2s;pointer-events:none}
 body.cockpit #dash{opacity:1}
+
+#actbtn{position:absolute;bottom:calc(186px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:none;pointer-events:auto;padding:14px 22px;font-size:16px;font-weight:700;color:#08141c;background:linear-gradient(180deg,#ffd451,#f0b400);border:2px solid rgba(255,255,255,.5);border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.45);white-space:nowrap;max-width:74vw}
+#toast{position:absolute;top:44%;left:50%;transform:translateX(-50%);padding:10px 18px;border-radius:12px;background:rgba(8,20,28,.86);border:1px solid rgba(255,212,81,.6);color:#ffe9a8;font-size:15px;font-weight:700;opacity:0;transition:opacity .25s;text-align:center;max-width:80vw;line-height:1.4}
+#shopbtn,#chapbtn{position:absolute;left:8px;pointer-events:auto;padding:8px 10px;font-size:12px;border-radius:10px;color:#eaf6ff;background:rgba(8,20,28,.62);border:1px solid rgba(255,255,255,.2)}
+#shopbtn{top:calc(124px + env(safe-area-inset-top))}
+#chapbtn{top:calc(158px + env(safe-area-inset-top))}
+#panel{position:absolute;inset:0;display:none;flex-direction:column;justify-content:center;align-items:center;background:rgba(4,10,16,.72);pointer-events:auto;z-index:20}
+#pbox{width:92vw;max-width:430px;max-height:78vh;overflow-y:auto;background:rgba(10,22,30,.97);border:1px solid rgba(255,212,81,.45);border-radius:16px;padding:14px;color:#eaf6ff;-webkit-overflow-scrolling:touch}
+#ptitle{font-size:19px;font-weight:700;color:#ffd451;margin-bottom:10px;text-align:center}
+#pbody .row{display:flex;justify-content:space-between;font-size:14px;padding:5px 2px;border-bottom:1px solid rgba(255,255,255,.08)}
+#pbody .row b{color:#ffd451}
+#pbody .sub{font-size:15px;font-weight:700;color:#9fd6ef;margin:14px 0 6px}
+.wbtn{display:block;width:100%;margin:7px 0;padding:13px 10px;font-size:15px;font-weight:700;color:#08141c;background:linear-gradient(180deg,#7fe0a3,#43b978);border:none;border-radius:12px;font-family:inherit}
+.wbtn.small{font-size:14px;padding:11px 8px;margin:6px 0 0}
+.wbtn.ghost{background:rgba(255,255,255,.12);color:#eaf6ff;border:1px solid rgba(255,255,255,.25)}
+.up{margin:8px 0;padding:8px;border-radius:12px;background:rgba(255,255,255,.05)}
+.upt b{font-size:15px;color:#ffd451}.upt i{font-size:11px;opacity:.8;margin:0 6px}.upt span{display:block;font-size:11px;opacity:.7;margin-top:2px}
+.lock{font-size:12px;color:#ff9d8a;margin-top:6px}
+.ch{margin:8px 0;padding:10px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)}
+.ch.on{border-color:rgba(255,212,81,.6);background:rgba(255,212,81,.10)}
+.chn{font-size:15px;font-weight:700;color:#ffd451}
+.chd{font-size:12px;opacity:.85;margin-top:3px}
+.chs{font-size:11px;opacity:.7;margin-top:4px}
 #hint{position:absolute;bottom:calc(166px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);font-size:11px;color:#cfe6f5;opacity:.75}
 </style>
 </head>
@@ -60,6 +83,12 @@ body.cockpit #dash{opacity:1}
     <div id="brake" class="pedal">فرامل</div>
     <div id="gas" class="pedal">بنزين</div>
   </div>
+
+  <div id="toast"></div>
+  <button id="shopbtn">الورشة</button>
+  <button id="chapbtn">الفصول</button>
+  <div id="actbtn">اقبل المشوار</div>
+  <div id="panel"><div id="pbox"><div id="ptitle"></div><div id="pbody"></div></div></div>
   <div id="dash"></div>
   <div id="hint"></div>
 </div>
@@ -71,7 +100,6 @@ body.cockpit #dash{opacity:1}
 <script src="https://unpkg.com/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
 <script src="https://unpkg.com/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
 <script src="https://unpkg.com/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
-
 <script>
 /* حياة تروسيكل إسكندرية - 3D  |  low-poly WebGL prototype */
 (function () {
@@ -718,7 +746,8 @@ function spawnTraffic() {
 /* ---------- player state ---------- */
 var P = {
   x: -60, z: 3.1, yaw: 0, speed: 0, steer: 0,
-  fuel: 100, damage: 0, money: 120, camMode: 0, onFoot: false
+  fuel: 100, damage: 0, money: 120, camMode: 0, onFoot: false,
+  up: { engine: 0, tank: 0, body: 0, tyres: 0 }, done: 0, earned: 0
 };
 var MAX_SPD = 17, ACCEL = 7.5, BRAKE = 14, REV_MAX = -5;
 var tuk = makeTukTuk();
@@ -812,7 +841,7 @@ function collide() {
       var m = Math.min(dx1, dx2, dz1, dz2);
       if (m === dx1) P.x = b.x0 - TUK_HL; else if (m === dx2) P.x = b.x1 + TUK_HL;
       else if (m === dz1) P.z = b.z0 - TUK_HW; else P.z = b.z1 + TUK_HW;
-      if (Math.abs(P.speed) > 3) P.damage = Math.min(100, P.damage + Math.abs(P.speed) * 0.9);
+      if (Math.abs(P.speed) > 3) P.damage = Math.min(100, P.damage + Math.abs(P.speed) * 0.9 * (1 - upLevel('body') * 0.18));
       P.speed *= -0.18;
       return true;
     }
@@ -821,17 +850,17 @@ function collide() {
 }
 function updatePlayer(dt) {
   var accel = 0;
-  if (input.gas && P.fuel > 0) { accel += ACCEL * (1 - Math.abs(P.speed) / (MAX_SPD * 1.25)); P.fuel = Math.max(0, P.fuel - dt * 0.9); }
+  if (input.gas && P.fuel > 0) { accel += ACCEL * (1 - Math.abs(P.speed) / (maxSpd() * 1.25)); P.fuel = Math.max(0, P.fuel - dt * 0.75); }
   if (input.brake) {
     if (P.speed > 0.2) accel -= BRAKE; else accel -= 4.5;
   }
   if (!input.gas && !input.brake) accel -= P.speed * 0.55;
   P.speed += accel * dt;
-  P.speed = clamp(P.speed, REV_MAX, MAX_SPD);
+  P.speed = clamp(P.speed, REV_MAX, maxSpd());
   if (Math.abs(P.speed) < 0.05) P.speed = 0;
 
   var grip = clamp(Math.abs(P.speed) / 5, 0, 1);
-  P.yaw += input.steer * grip * 1.55 * dt * (P.speed < 0 ? -1 : 1);
+  P.yaw += input.steer * grip * (1.55 + upLevel('tyres') * 0.16) * dt * (P.speed < 0 ? -1 : 1);
   P.x += Math.cos(P.yaw) * P.speed * dt;
   P.z += -Math.sin(P.yaw) * P.speed * dt;
   P.x = clamp(P.x, X0 + 6, X1 - 6);
@@ -870,7 +899,7 @@ function updateCamera(dt) {
   camLook.lerp(look, 1 - Math.exp(-dt * 9));
   camera.position.copy(camPos);
   camera.lookAt(camLook);
-  var fov = 60 + clamp(Math.abs(P.speed) / MAX_SPD, 0, 1) * 8;
+  var fov = 60 + clamp(Math.abs(P.speed) / maxSpd(), 0, 1) * 8;
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = lerp(camera.fov, fov, 0.08); camera.updateProjectionMatrix(); }
 }
 
@@ -881,7 +910,7 @@ var mapC = document.getElementById('minimap'), mctx = mapC.getContext('2d');
 function updateHUD() {
   elMoney.textContent = Math.round(P.money) + ' جنيه';
   elSpd.textContent = Math.round(Math.abs(P.speed) * 3.6);
-  elFuel.style.width = P.fuel + '%';
+  elFuel.style.width = clamp(P.fuel / fuelMax() * 100, 0, 100) + '%';
   elDmg.style.width = (100 - P.damage) + '%';
 }
 function drawMap() {
@@ -907,6 +936,22 @@ function drawMap() {
   // other cars
   mctx.fillStyle = '#cfd8dc';
   traffic.forEach(function (t) { mctx.fillRect((t.o.position.x - P.x) * s - 1.5, (t.lane - P.z) * s - 1.5, 3, 3); });
+  // places + active target
+  PLACES.forEach(function (pl) {
+    var px2 = (pl.x - P.x) * s, pz2 = (pl.z - P.z) * s;
+    if (px2 * px2 + pz2 * pz2 > (r - 4) * (r - 4)) return;
+    mctx.fillStyle = 'rgba(255,212,81,.55)';
+    mctx.fillRect(px2 - 2, pz2 - 2, 4, 4);
+  });
+  var tg = JOB ? JOB.to : (OFFER ? OFFER.from : null);
+  if (tg) {
+    var tx = (tg.x - P.x) * s, tz = (tg.z - P.z) * s;
+    var dd = Math.sqrt(tx * tx + tz * tz);
+    if (dd > r - 8) { tx *= (r - 8) / dd; tz *= (r - 8) / dd; }
+    mctx.beginPath(); mctx.arc(tx, tz, 6, 0, 6.2832);
+    mctx.fillStyle = JOB ? '#4fc3f7' : '#ffd451'; mctx.fill();
+    mctx.strokeStyle = '#08141c'; mctx.lineWidth = 2; mctx.stroke();
+  }
   // player arrow
   mctx.save();
   mctx.translate(0, 0);
@@ -919,6 +964,463 @@ function drawMap() {
   mctx.beginPath(); mctx.arc(w / 2, h / 2, r, 0, 6.2832); mctx.stroke();
   mctx.fillStyle = 'rgba(255,255,255,.8)'; mctx.font = 'bold 20px sans-serif'; mctx.textAlign = 'center';
   mctx.fillText('N', w / 2, 24);
+}
+
+/* ================= GAMEPLAY: places, missions, money, shop, chapters, save ================= */
+var SAVEKEY = 'tuktuk3d_v1';
+
+/* --- named Alexandria places: mission pick-up / drop-off points on the corniche --- */
+var PLACES = [
+  { id: 'sidi',  name: 'سيدي جابر',        x: -195, z:  7.6 },
+  { id: 'raml',  name: 'محطة الرمل',       x: -150, z:  7.6 },
+  { id: 'mansh', name: 'المنشية',          x:  -75, z: -7.4 },
+  { id: 'bahary',name: 'بحري',             x:  -20, z:  7.6 },
+  { id: 'stanley',name:'كوبري ستانلي',     x:   75, z: -7.4 },
+  { id: 'biblio',name: 'مكتبة الإسكندرية', x:  150, z:  7.6 },
+  { id: 'qait',  name: 'قلعة قايتباي',     x:  200, z: -7.4 },
+  { id: 'corni', name: 'كورنيش العجمي',    x: -110, z: -7.4 }
+];
+var STATION = { id: 'fuel', name: 'محطة بنزين', x: 20, z: -7.4 };
+var GARAGE  = { id: 'garage', name: 'الورشة', x: 45, z: 7.6 };
+
+function makeLabel(text, color) {
+  var c = document.createElement('canvas'); c.width = 512; c.height = 128;
+  var x = c.getContext('2d');
+  x.fillStyle = 'rgba(8,20,28,0.80)';
+  x.strokeStyle = color || '#ffd451'; x.lineWidth = 6;
+  var r = 26;
+  x.beginPath();
+  x.moveTo(r, 8); x.lineTo(504 - r, 8); x.quadraticCurveTo(504, 8, 504, 8 + r);
+  x.lineTo(504, 120 - r); x.quadraticCurveTo(504, 120, 504 - r, 120);
+  x.lineTo(r, 120); x.quadraticCurveTo(0, 120, 0, 120 - r);
+  x.lineTo(0, 8 + r); x.quadraticCurveTo(0, 8, r, 8); x.closePath();
+  x.fill(); x.stroke();
+  x.fillStyle = '#eaf6ff'; x.font = 'bold 58px Tahoma, Arial, sans-serif';
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillText(text, 256, 68);
+  var t = new T.CanvasTexture(c);
+  var s = new T.Sprite(new T.SpriteMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false }));
+  s.scale.set(6.0, 1.5, 1);
+  return s;
+}
+
+var markers = {};
+function makeMarker(place, colorHex) {
+  var g = new T.Group();
+  g.position.set(place.x, 0, place.z);
+  var col = new T.Color(colorHex);
+  var ring = new T.Mesh(new T.RingGeometry(2.1, 2.9, 26),
+    new T.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.9, side: T.DoubleSide, depthWrite: false, toneMapped: false }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.07;
+  g.add(ring);
+  var pillar = new T.Mesh(new T.CylinderGeometry(1.9, 1.9, 16, 14, 1, true),
+    new T.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.10, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false }));
+  pillar.position.y = 8;
+  g.add(pillar);
+  var lab = makeLabel(place.name, '#' + col.getHexString());
+  lab.position.y = 4.6;
+  g.add(lab);
+  g.visible = false;
+  scene.add(g);
+  markers[place.id] = { g: g, ring: ring, pillar: pillar, label: lab, place: place };
+  return markers[place.id];
+}
+PLACES.forEach(function (p) { makeMarker(p, 0xffd451); });
+makeMarker(STATION, 0x4fc3f7);
+makeMarker(GARAGE, 0x7bff9e);
+
+/* --- cargo that sits in the empty bed once a job is accepted --- */
+var cargoMesh = null;
+function clearCargo() {
+  if (!cargoMesh) return;
+  tuk.userData.bed.remove(cargoMesh);
+  cargoMesh = null;
+}
+function makeCargo(kind) {
+  var g = new T.Group();
+  if (kind === 'passenger') {
+    var shirt = mat(pick(SHIRTS));
+    g.add(boxM(0.5, 0.55, 0.44, shirt, 0, 0.42, 0));
+    g.add(boxM(0.2, 0.34, 0.2, mat(pick(PANTS)), 0.12, 0.14, 0.11));
+    g.add(boxM(0.2, 0.34, 0.2, mat(pick(PANTS)), 0.12, 0.14, -0.11));
+    var head = new T.Mesh(new T.IcosahedronGeometry(0.16, 0), mat(pick(SKINS)));
+    head.position.set(-0.02, 0.82, 0); g.add(head);
+  } else if (kind === 'food') {
+    g.add(boxM(0.6, 0.36, 0.5, mat(0xd8452f), 0, 0.2, 0));
+    g.add(boxM(0.52, 0.06, 0.42, mat(0xf3efe2), 0, 0.4, 0));
+    g.add(boxM(0.34, 0.3, 0.3, mat(0xf0c14b), 0.16, 0.55, 0.06));
+  } else {
+    g.add(boxM(0.66, 0.42, 0.5, mat(0xb0894f), 0, 0.22, -0.16));
+    g.add(boxM(0.5, 0.34, 0.44, mat(0xc9a068), 0.14, 0.2, 0.22));
+    g.add(boxM(0.54, 0.06, 0.46, mat(0x8a6a3c), 0.05, 0.44, 0.02));
+  }
+  return g;
+}
+function setCargo(kind) {
+  clearCargo();
+  cargoMesh = makeCargo(kind);
+  tuk.userData.bed.add(cargoMesh);
+}
+/* --- chapters: each one unlocks real work, nothing is faked --- */
+var CHAPTERS = [
+  { n: 'البداية',          need: 0,  d: 'مشاوير راكب وطلبات أكل على الكورنيش' },
+  { n: 'الشهرة',           need: 5,  d: 'تفتح المشاوير المستعجلة بوقت' },
+  { n: 'التطوير',          need: 15, d: 'مشاوير طويلة بفلوس أكبر + ترقيات لحد 3' },
+  { n: 'أسطورة إسكندرية',  need: 30, d: 'شغل الليل: الأجرة ×1.4 وترقيات لحد 4' }
+];
+function chapterIndex() {
+  var c = 0;
+  for (var i = 0; i < CHAPTERS.length; i++) if (P.done >= CHAPTERS[i].need) c = i;
+  return c;
+}
+/* --- workshop upgrades --- */
+var UPG = [
+  { k: 'engine', n: 'محرك',      d: 'سرعة قصوى أعلى',  price: [120, 260, 420, 620] },
+  { k: 'tank',   n: 'تانك بنزين', d: 'بنزين أكتر',      price: [90, 190, 320, 480] },
+  { k: 'body',   n: 'بودي',      d: 'ضرر أقل',          price: [80, 170, 290, 440] },
+  { k: 'tyres',  n: 'كاوتش',     d: 'تحكم أحسن',        price: [70, 150, 260, 400] }
+];
+function upLevel(k) { return P.up[k] || 0; }
+function upMaxLevel() { return Math.min(4, chapterIndex() + 1); }
+function upPrice(u) { return u.price[upLevel(u.k)]; }
+function maxSpd() { return MAX_SPD + upLevel('engine') * 2.2; }
+function fuelMax() { return 100 + upLevel('tank') * 30; }
+
+/* --- mission state --- */
+var JOB = null;        /* the accepted job */
+var OFFER = null;      /* the job waiting to be picked up */
+var offerTimer = 0;
+
+function fareFor(type, dist) {
+  var ch = chapterIndex();
+  var mult = ch >= 3 ? 1.4 : 1;
+  var f;
+  if (type === 'timed') f = 24 + dist * 0.13;
+  else if (type === 'food') f = 12 + dist * 0.07;
+  else f = 16 + dist * 0.09;
+  return Math.round(f * mult);
+}
+function placeById(id) { for (var i = 0; i < PLACES.length; i++) if (PLACES[i].id === id) return PLACES[i]; return null; }
+function distTo(p) { var dx = p.x - P.x, dz = p.z - P.z; return Math.sqrt(dx * dx + dz * dz); }
+
+function newOffer() {
+  var ch = chapterIndex();
+  var from = pick(PLACES), to = pick(PLACES), guard = 0;
+  while (to.id === from.id && guard++ < 20) to = pick(PLACES);
+  var dist = Math.abs(to.x - from.x);
+  if (ch >= 2 && Math.random() < 0.45) {           /* chapter 3+: long trips */
+    var best = null, bd = -1;
+    PLACES.forEach(function (a) { PLACES.forEach(function (b) {
+      var d = Math.abs(a.x - b.x);
+      if (d > bd && a.id !== b.id) { bd = d; best = [a, b]; }
+    }); });
+    if (best && Math.random() < 0.6) { from = best[0]; to = best[1]; dist = Math.abs(to.x - from.x); }
+  }
+  var type = Math.random() < 0.5 ? 'passenger' : 'food';
+  if (ch >= 1 && Math.random() < 0.4) type = 'timed';
+  var j = { type: type, from: from, to: to, dist: dist, fare: fareFor(type, dist), limit: 0, t: 0 };
+  if (type === 'timed') j.limit = Math.round(dist / 7.5 + 20);
+  return j;
+}
+function toast(txt, ms) {
+  var el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = txt;
+  el.style.opacity = '1';
+  clearTimeout(el._t);
+  el._t = setTimeout(function () { el.style.opacity = '0'; }, ms || 2600);
+}
+
+function acceptJob() {
+  if (!OFFER) return;
+  JOB = OFFER; OFFER = null;
+  JOB.t = 0;
+  setCargo(JOB.type === 'passenger' ? 'passenger' : JOB.type === 'food' ? 'food' : 'parcel');
+  var names = { passenger: 'راكب', food: 'طلب أكل', timed: 'مشوار مستعجل' };
+  toast('استلمت ' + names[JOB.type] + ' — ودّيه ' + JOB.to.name, 3000);
+  save();
+  syncMissionUI(true);
+}
+function failJob(why) {
+  if (!JOB) return;
+  toast(why, 3000);
+  clearCargo();
+  JOB = null;
+  offerTimer = 3.5;
+  save();
+  syncMissionUI(true);
+}
+function completeJob() {
+  if (!JOB) return;
+  var bonus = 0;
+  if (JOB.type === 'timed' && JOB.t < JOB.limit) bonus = Math.round(JOB.fare * 0.3);
+  var total = JOB.fare + bonus;
+  P.money += total;
+  P.earned += total;
+  P.done += 1;
+  var before = chapterIndex();
+  clearCargo();
+  toast('وصلت ' + JOB.to.name + ' +' + total + ' جنيه' + (bonus ? ' (بونص وقت)' : ''), 3200);
+  JOB = null;
+  offerTimer = 2.5;
+  if (chapterIndex() > before) {
+    setTimeout(function () { toast('فتحت الفصل: ' + CHAPTERS[chapterIndex()].n, 3800); }, 1500);
+  }
+  save();
+  syncMissionUI(true);
+}
+
+/* --- money / fuel / repair actions --- */
+function refuelCost() { return Math.ceil((fuelMax() - P.fuel) * 0.9); }
+function refuel() {
+  var cost = refuelCost();
+  if (cost <= 0 || P.money < cost) { toast('مش معاك فلوس كفاية', 2000); return; }
+  P.money -= cost; P.fuel = fuelMax();
+  toast('تفويل كامل -' + cost + ' جنيه', 2200);
+  save(); syncMissionUI(true);
+}
+function jerrycan() {
+  if (P.money < 30) { toast('مش معاك 30 جنيه', 2000); return; }
+  if (P.fuel >= fuelMax() - 1) { toast('التانك مليان', 1800); return; }
+  P.money -= 30; P.fuel = Math.min(fuelMax(), P.fuel + 25);
+  toast('جركن بنزين -30 جنيه', 2200);
+  save(); syncMissionUI(true);
+}
+function repairCost() { return Math.ceil(P.damage * 1.3); }
+function repair() {
+  var cost = repairCost();
+  if (cost <= 0) { toast('التروسيكل سليم', 1800); return; }
+  if (P.money < cost) { toast('مش معاك فلوس كفاية', 2000); return; }
+  P.money -= cost; P.damage = 0;
+  toast('تصليح كامل -' + cost + ' جنيه', 2200);
+  save(); syncMissionUI(true);
+}
+function buyUpgrade(k) {
+  var u = null;
+  for (var i = 0; i < UPG.length; i++) if (UPG[i].k === k) u = UPG[i];
+  if (!u) return;
+  if (upLevel(k) >= upMaxLevel()) { toast('المستوى ده لسه مقفول — كمّل مشاوير', 2400); return; }
+  var price = upPrice(u);
+  if (P.money < price) { toast('مش معاك ' + price + ' جنيه', 2200); return; }
+  P.money -= price; P.up[k] = upLevel(k) + 1;
+  if (k === 'tank') P.fuel = Math.min(fuelMax(), P.fuel + 30);
+  toast(u.n + ' اتطوّر — مستوى ' + P.up[k], 2400);
+  save(); syncMissionUI(true); renderShop();
+}
+
+/* --- save / load --- */
+function save() {
+  try {
+    localStorage.setItem(SAVEKEY, JSON.stringify({
+      money: Math.round(P.money), fuel: Math.round(P.fuel), dmg: Math.round(P.damage),
+      up: P.up, done: P.done, earned: Math.round(P.earned),
+      x: Math.round(P.x), z: Math.round(P.z), yaw: P.yaw
+    }));
+  } catch (e) {}
+}
+function load() {
+  var s = null;
+  try { s = JSON.parse(localStorage.getItem(SAVEKEY) || 'null'); } catch (e) {}
+  if (!s) return false;
+  P.money = s.money || 0;
+  P.up = s.up || P.up;
+  P.fuel = Math.min(fuelMax(), s.fuel == null ? fuelMax() : s.fuel);
+  P.damage = s.dmg || 0;
+  P.done = s.done || 0;
+  P.earned = s.earned || 0;
+  if (typeof s.x === 'number') { P.x = s.x; P.z = s.z; P.yaw = s.yaw || 0; }
+  return true;
+}
+/* --- navigation arrow above the tuk --- */
+var navArrow = (function () {
+  var g = new T.Group();
+  var geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.Float32BufferAttribute([0, 0, 2.2, -1.25, 0, -1.0, 1.25, 0, -1.0], 3));
+  geo.computeVertexNormals();
+  var m = new T.MeshBasicMaterial({ color: 0xffd451, transparent: true, opacity: 0.62, side: T.DoubleSide, depthWrite: false, toneMapped: false });
+  var tri = new T.Mesh(geo, m);
+  tri.position.y = 0.12; tri.renderOrder = 6;
+  g.add(tri);
+  var m2 = m.clone(); m2.opacity = 0.28;
+  var tri2 = new T.Mesh(geo, m2);
+  tri2.position.y = 0.12; tri2.position.z = -3.4; tri2.scale.set(0.75, 1, 0.75); tri2.renderOrder = 6;
+  g.add(tri2);
+  g.visible = false;
+  scene.add(g);
+  return g;
+})();
+
+/* --- mission HUD --- */
+var elMission = document.getElementById('mission');
+var elAct = document.getElementById('actbtn');
+var actMode = null;
+
+function nearTarget() {
+  if (JOB) return distTo(JOB.to) < 9.5;
+  return false;
+}
+function syncMissionUI() {
+  var txt = '', act = '', mode = null;
+  if (JOB) {
+    var d = Math.round(distTo(JOB.to));
+    txt = 'ودّي ' + JOB.to.name + ' — ' + d + ' متر';
+    if (JOB.type === 'timed') {
+      var left = Math.max(0, Math.ceil(JOB.limit - JOB.t));
+      txt = 'مستعجل: ' + JOB.to.name + ' — ' + d + ' م — ' + left + ' ث';
+    }
+    /* arrival is automatic: no manual drop button */
+  } else if (OFFER) {
+    var names = { passenger: 'راكب', food: 'طلب أكل', timed: 'مشوار مستعجل' };
+    var dd = Math.round(distTo(OFFER.from));
+    txt = names[OFFER.type] + ' من ' + OFFER.from.name + ' — ' + OFFER.fare + ' جنيه (' + dd + ' م)';
+    if (dd < 14) { act = 'اقبل المشوار'; mode = 'accept'; }
+  } else {
+    txt = 'مفيش مشوار دلوقتي… استنى شوية';
+  }
+  /* station / garage offers when standing still next to them */
+  if (!JOB && !mode) {
+    if (distTo(STATION) < 11 && P.fuel < fuelMax() - 2 && refuelCost() <= P.money) { act = 'فوّل بنزين ' + refuelCost() + ' جنيه'; mode = 'fuel'; }
+    else if (distTo(GARAGE) < 11 && P.damage > 4 && repairCost() <= P.money) { act = 'صلّح ' + repairCost() + ' جنيه'; mode = 'repair'; }
+  }
+  if (elMission.textContent !== txt) elMission.textContent = txt;
+  if (mode) {
+    elAct.style.display = 'block';
+    if (actMode !== mode) { elAct.textContent = act; elAct.dataset.mode = mode; actMode = mode; }
+    elAct.textContent = act;
+  } else {
+    elAct.style.display = 'none';
+    actMode = null;
+  }
+}
+if (elAct) elAct.addEventListener('pointerdown', function (e) {
+  e.preventDefault();
+  var m = elAct.dataset.mode;
+  if (m === 'accept') acceptJob();
+  else if (m === 'fuel') refuel();
+  else if (m === 'repair') repair();
+  else if (m === 'drop') {
+    if (nearTarget()) completeJob();
+    else toast('لسه بعيد عن ' + JOB.to.name, 2000);
+  }
+});
+
+/* --- overlays: workshop + chapters --- */
+var elPanel = document.getElementById('panel');
+var elPBody = document.getElementById('pbody');
+var elPTitle = document.getElementById('ptitle');
+function openPanel(title, html) {
+  if (!elPanel) return;
+  elPTitle.textContent = title;
+  elPBody.innerHTML = html;
+  elPanel.style.display = 'flex';
+}
+function closePanel() { if (elPanel) elPanel.style.display = 'none'; }
+var elClose = document.getElementById('pclose');
+if (elClose) elClose.addEventListener('pointerdown', function (e) { e.preventDefault(); closePanel(); });
+
+function renderShop() {
+  var h = '';
+  h += '<div class="row"><span>فلوسك</span><b>' + Math.round(P.money) + ' جنيه</b></div>';
+  h += '<div class="row"><span>التروسيكل</span><b>' + (P.damage < 5 ? 'سليم' : 'محتاج تصليح ' + Math.round(P.damage) + '%') + '</b></div>';
+  h += '<div class="row"><span>البنزين</span><b>' + Math.round(P.fuel) + ' / ' + fuelMax() + '</b></div>';
+  h += refuelCost() > 0
+    ? '<button class="wbtn" data-act="fuel">تفويل كامل — ' + refuelCost() + ' جنيه</button>'
+    : '<button class="wbtn ghost" data-act="none">التانك مليان</button>';
+  h += P.fuel >= fuelMax() - 1 ? '' : '<button class="wbtn" data-act="jerry">جركن بنزين 25 — 30 جنيه</button>';
+  h += repairCost() > 0
+    ? '<button class="wbtn" data-act="repair">تصليح كامل — ' + repairCost() + ' جنيه</button>'
+    : '<button class="wbtn ghost" data-act="none">التروسيكل سليم</button>';
+  h += '<div class="sub">تطوير التروسيكل</div>';
+  UPG.forEach(function (u) {
+    var lv = upLevel(u.k), max = upMaxLevel();
+    var locked = lv >= max;
+    var price = locked ? 0 : upPrice(u);
+    h += '<div class="up"><div class="upt"><b>' + u.n + '</b> <i>مستوى ' + lv + '</i><span>' + u.d + '</span></div>' +
+      (locked
+        ? '<div class="lock">مقفول — محتاج ' + (lv >= 4 ? 'أقصى مستوى' : 'فصل ' + CHAPTERS[Math.min(3, lv)].n) + '</div>'
+        : '<button class="wbtn small" data-act="up:' + u.k + '">' + (price <= P.money ? 'طوّر' : 'مش كفاية') + ' — ' + price + ' جنيه</button>') +
+      '</div>';
+  });
+  h += '<button class="wbtn ghost" data-act="close">قفل</button>';
+  openPanel('الورشة', h);
+}
+function renderChapters() {
+  var ci = chapterIndex(), h = '';
+  h += '<div class="row"><span>مشاوير مكتملة</span><b>' + P.done + '</b></div>';
+  h += '<div class="row"><span>إجمالي الأرباح</span><b>' + Math.round(P.earned) + ' جنيه</b></div>';
+  CHAPTERS.forEach(function (c, i) {
+    var open = i <= ci, done = i < ci;
+    h += '<div class="ch' + (open ? ' on' : '') + '"><div class="chn">' + (i + 1) + '. ' + c.n + '</div>' +
+      '<div class="chd">' + c.d + '</div>' +
+      '<div class="chs">' + (open ? (done ? 'خلص' : 'بتلعبه دلوقتي') : 'مقفول — محتاج ' + c.need + ' مشوار') + '</div></div>';
+  });
+  h += '<button class="wbtn ghost" data-act="reset">ابدأ من جديد</button>';
+  h += '<button class="wbtn ghost" data-act="close">قفل</button>';
+  openPanel('الفصول', h);
+}
+if (elPBody) elPBody.addEventListener('pointerdown', function (e) {
+  var b = e.target.closest ? e.target.closest('[data-act]') : null;
+  if (!b) return;
+  e.preventDefault();
+  var a = b.dataset.act;
+  if (a === 'close') closePanel();
+  else if (a === 'fuel') { refuel(); renderShop(); }
+  else if (a === 'jerry') { jerrycan(); renderShop(); }
+  else if (a === 'repair') { repair(); renderShop(); }
+  else if (a.indexOf('up:') === 0) { buyUpgrade(a.slice(3)); renderShop(); }
+  else if (a === 'reset') {
+    try { localStorage.removeItem(SAVEKEY); } catch (err) {}
+    P.money = 120; P.fuel = 100; P.damage = 0; P.up = { engine: 0, tank: 0, body: 0, tyres: 0 };
+    P.done = 0; P.earned = 0; JOB = null; OFFER = null; clearCargo();
+    P.x = -60; P.z = 3.1; P.yaw = 0; P.speed = 0;
+    closePanel(); toast('بدأت من جديد', 2200); syncMissionUI(true); save();
+  }
+});
+var elShopBtn = document.getElementById('shopbtn'), elChapBtn = document.getElementById('chapbtn');
+if (elShopBtn) elShopBtn.addEventListener('pointerdown', function (e) { e.preventDefault(); renderShop(); });
+if (elChapBtn) elChapBtn.addEventListener('pointerdown', function (e) { e.preventDefault(); renderChapters(); });
+
+/* --- per-frame gameplay update --- */
+var saveAcc = 0;
+function updateGameplay(dt) {
+  if (!JOB && !OFFER) {
+    offerTimer -= dt;
+    if (offerTimer <= 0) { OFFER = newOffer(); syncMissionUI(true); }
+  }
+  if (JOB) {
+    JOB.t += dt;
+    if (JOB.type === 'timed' && JOB.t > JOB.limit) { failJob('فات الوقت — المشوار اتلغى'); return; }
+    if (distTo(JOB.to) < 8.5) { completeJob(); return; }
+  }
+  /* markers: only the ones that matter are visible */
+  var target = JOB ? JOB.to : (OFFER ? OFFER.from : null);
+  for (var id in markers) {
+    var mk = markers[id];
+    var d = distTo(mk.place);
+    var isTarget = target && mk.place.id === target.id;
+    var near = d < 55 || (mk.place === STATION && d < 40) || (mk.place === GARAGE && d < 40);
+    mk.g.visible = !!(isTarget || near);
+    if (mk.g.visible) {
+      var close = d < 17;
+      mk.pillar.visible = !close;
+      mk.label.visible = !close;
+      var pulse = 1 + Math.sin(performance.now() / 260) * 0.06;
+      mk.ring.scale.set(pulse, pulse, 1);
+      mk.ring.rotation.z += dt * 0.6;
+      mk.pillar.material.opacity = isTarget ? 0.10 + Math.sin(performance.now() / 420) * 0.04 : 0.05;
+    }
+  }
+  /* nav arrow above the tuk */
+  if (target) {
+    navArrow.visible = true;
+    var fxA = Math.cos(P.yaw), fzA = -Math.sin(P.yaw);
+    navArrow.position.set(P.x + fxA * 13, 0, P.z + fzA * 13);
+    navArrow.rotation.y = Math.atan2(target.x - P.x, target.z - P.z);
+  } else navArrow.visible = false;
+
+  saveAcc += dt;
+  if (saveAcc > 6) { saveAcc = 0; save(); }
+  syncMissionUI();
 }
 
 /* ---------- world tick ---------- */
@@ -950,11 +1452,12 @@ function loop(now) {
   last = now;
   updatePlayer(dt);
   updateWorld(dt, now / 1000);
+  updateGameplay(dt);
   updateCamera(dt);
   updateHUD();
   if (frame++ % 3 === 0) drawMap();
   if (engineGain && actx) {
-    var sp = Math.abs(P.speed) / MAX_SPD;
+    var sp = Math.abs(P.speed) / maxSpd();
     engineGain.gain.value = muted ? 0 : 0.02 + sp * 0.05;
     engineOsc.frequency.value = 48 + sp * 130;
   }
@@ -981,7 +1484,15 @@ spawnPeople(30);
 spawnTraffic();
 resize();
 buildComposer();
+load();
+P.fuel = Math.min(P.fuel, fuelMax());
+tuk.position.set(P.x, 0, P.z);
+tuk.rotation.y = P.yaw;
+camPos.set(P.x - 9, 4.6, P.z + 1);
 updateHUD();
+syncMissionUI(true);
+OFFER = newOffer();
+syncMissionUI(true);
 requestAnimationFrame(loop);
 /* quality toggle: high / medium / low, remembered on the phone */
 (function () {
@@ -1002,7 +1513,12 @@ requestAnimationFrame(loop);
   });
 })();
 
-window.__game = { P: P, input: input, scene: scene, renderer: renderer, camera: camera, tuk: tuk, FX: FX, LAMPS: LAMPS };
+window.__game = { P: P, input: input, scene: scene, renderer: renderer, camera: camera, tuk: tuk, FX: FX, LAMPS: LAMPS,
+  get JOB() { return JOB; }, get OFFER() { return OFFER; }, PLACES: PLACES, STATION: STATION, GARAGE: GARAGE,
+  acceptJob: acceptJob, completeJob: completeJob, failJob: failJob, newOffer: newOffer, save: save, load: load,
+  chapterIndex: chapterIndex, CHAPTERS: CHAPTERS, UPG: UPG, maxSpd: maxSpd, fuelMax: fuelMax,
+  refuel: refuel, repair: repair, jerrycan: jerrycan, buyUpgrade: buyUpgrade, renderShop: renderShop,
+  renderChapters: renderChapters, fareFor: fareFor, setOffer: function (o) { OFFER = o; syncMissionUI(true); } };
 })();
 
 </script>
