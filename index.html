@@ -1842,10 +1842,11 @@ function spawnPeople(n) {
 
 /* people walking the side street */
 function spawnSidePeople(n) {
-  for (var i = 0; i < n; i++) {
+  for (var i = 0; i < n * SIDES.length; i++) {
+    var sx0 = SIDES[i % SIDES.length];
     var p = makePerson();
     var side = i % 2 === 0 ? 1 : -1;
-    var x = SIDE_X + side * (SIDE_HW + 1.15);
+    var x = sx0 + side * (SIDE_HW + 1.15);
     var z = rnd(BUILD_Z + 6, SIDE_END - 8);
     var dir = Math.random() < 0.5 ? 1 : -1;
     p.position.set(x, 0, z);
@@ -1890,6 +1891,23 @@ function spawnTraffic() {
     scene.add(c);
     traffic.push({ o: c, dir: dir, spd: rnd(6, 12), lane: lane });
   }
+}
+
+/* ---------- traffic inside the side streets ---------- */
+var sideTraffic = [];
+function spawnSideTraffic() {
+  SIDES.forEach(function (sx) {
+    for (var i = 0; i < 3; i++) {
+      var dir = i % 2 === 0 ? 1 : -1;
+      var c = makeCar(pick([0xf2f2f2, 0x2f7fc1, 0xc0392b, 0x2c3e50, 0xf5c518, 0x27ae60]));
+      var lane = sx + (dir > 0 ? 2.9 : -2.9);
+      var z = rnd(BUILD_Z + 16, SIDE_END - 12);
+      c.position.set(lane, 0, z);
+      c.rotation.y = dir > 0 ? -Math.PI / 2 : Math.PI / 2;
+      scene.add(c);
+      sideTraffic.push({ o: c, dir: dir, spd: rnd(4, 7), lane: lane, cur: rnd(3, 6) });
+    }
+  });
 }
 
 /* ---------- player state ---------- */
@@ -2040,11 +2058,14 @@ function updatePlayer(dt) {
   P.x = clamp(P.x, X0 + 6, X1 - 6);
   if (P.z < SEA_Z + 1.1) { P.z = SEA_Z + 1.1; P.speed *= 0.5; }
   if (P.z > BUILD_Z - 1.2) {
-    var inMouth = (P.x > SIDE_X - SIDE_HW + 0.9 && P.x < SIDE_X + SIDE_HW - 0.9);
-    if (inMouth) {
+    var mouth = null;
+    for (var sm = 0; sm < SIDES.length; sm++) {
+      if (P.x > SIDES[sm] - SIDE_HW + 0.9 && P.x < SIDES[sm] + SIDE_HW - 0.9) { mouth = SIDES[sm]; break; }
+    }
+    if (mouth !== null) {
       if (P.z > SIDE_END - 1.6) { P.z = SIDE_END - 1.6; P.speed *= 0.5; }
-      if (P.x < SIDE_X - SIDE_HW + 0.9) { P.x = SIDE_X - SIDE_HW + 0.9; P.speed *= 0.6; }
-      if (P.x > SIDE_X + SIDE_HW - 0.9) { P.x = SIDE_X + SIDE_HW - 0.9; P.speed *= 0.6; }
+      if (P.x < mouth - SIDE_HW + 0.9) { P.x = mouth - SIDE_HW + 0.9; P.speed *= 0.6; }
+      if (P.x > mouth + SIDE_HW - 0.9) { P.x = mouth + SIDE_HW - 0.9; P.speed *= 0.6; }
     } else {
       P.z = BUILD_Z - 1.2; P.speed *= 0.5;
     }
@@ -2112,9 +2133,11 @@ function drawMap() {
   mctx.fillRect(-r, (0 - ROAD_HW - P.z) * s, r * 2, ROAD_HW * 2 * s);
   mctx.fillStyle = '#8d8778';
   mctx.fillRect(-r, (ROAD_HW - P.z) * s, r * 2, 9 * s);
-  /* side street off the Corniche */
+  /* side streets off the Corniche */
   mctx.fillStyle = '#3b4048';
-  mctx.fillRect((SIDE_X - SIDE_HW - P.x) * s, (0 - P.z) * s, SIDE_HW * 2 * s, SIDE_END * s);
+  SIDES.forEach(function (sx) {
+    mctx.fillRect((sx - SIDE_HW - P.x) * s, (0 - P.z) * s, SIDE_HW * 2 * s, SIDE_END * s);
+  });
   mctx.fillStyle = '#6f5f4a';
   buildings.forEach(function (b) {
     mctx.fillRect((b.x0 - P.x) * s, (b.z0 - P.z) * s, (b.x1 - b.x0) * s, (b.z1 - b.z0) * s);
@@ -2164,7 +2187,10 @@ var PLACES = [
   { id: 'stanley',name:'كوبري ستانلي',     x:   75, z: -7.4 },
   { id: 'biblio',name: 'مكتبة الإسكندرية', x:  150, z:  7.6 },
   { id: 'qait',  name: 'قلعة قايتباي',     x:  200, z: -7.4 },
-  { id: 'corni', name: 'كورنيش العجمي',    x: -110, z: -7.4 }
+  { id: 'corni', name: 'كورنيش العجمي',    x: -110, z: -7.4 },
+  { id: 'haret_mansh', name: 'حارة المنشية',  x: -75, z: 56 },
+  { id: 'haret_raml',  name: 'حارة محطة الرمل', x:   0, z: 56 },
+  { id: 'haret_stan',  name: 'حارة ستانلي',   x: 150, z: 56 }
 ];
 var STATION = { id: 'fuel', name: 'محطة بنزين', x: 20, z: -7.4 };
 var GARAGE  = { id: 'garage', name: 'الورشة', x: 45, z: 7.6 };
@@ -2293,14 +2319,14 @@ function newOffer() {
   var ch = chapterIndex();
   var from = pick(PLACES), to = pick(PLACES), guard = 0;
   while (to.id === from.id && guard++ < 20) to = pick(PLACES);
-  var dist = Math.abs(to.x - from.x);
+  var dist = Math.hypot(to.x - from.x, to.z - from.z);
   if (ch >= 2 && Math.random() < 0.45) {           /* chapter 3+: long trips */
     var best = null, bd = -1;
     PLACES.forEach(function (a) { PLACES.forEach(function (b) {
-      var d = Math.abs(a.x - b.x);
+      var d = Math.hypot(a.x - b.x, a.z - b.z);
       if (d > bd && a.id !== b.id) { bd = d; best = [a, b]; }
     }); });
-    if (best && Math.random() < 0.6) { from = best[0]; to = best[1]; dist = Math.abs(to.x - from.x); }
+    if (best && Math.random() < 0.6) { from = best[0]; to = best[1]; dist = Math.hypot(to.x - from.x, to.z - from.z); }
   }
   var type = Math.random() < 0.5 ? 'passenger' : 'food';
   if (ch >= 1 && Math.random() < 0.4) type = 'timed';
@@ -2703,7 +2729,7 @@ function buildLandmarks() {
   var poles = [];
   CROSS.forEach(function (cx) {
     [7.4, -7.4].forEach(function (pz) {
-      if (cx === SIDE_X && pz > 0) return;      /* the side street opens here */
+      if (SIDES.indexOf(cx) >= 0 && pz > 0) return;   /* a side street opens here */
       poles.push({ x: cx, z: pz });
     });
   });
@@ -2796,6 +2822,15 @@ function updateWorld(dt, t) {
     if (c.o.position.x > X1 - 4) c.o.position.x = X0 + 4;
     if (c.o.position.x < X0 + 4) c.o.position.x = X1 - 4;
   });
+  sideTraffic.forEach(function (c) {
+    var ahead = (P.z - c.o.position.z) * c.dir, side = Math.abs(P.x - c.lane);
+    var target = (ahead > 0 && ahead < 8 && side < 2.5) ? 0 : c.spd;
+    c.cur += (target - c.cur) * Math.min(1, dt * 3.0);
+    if (c.cur < 0.2) c.cur = 0;
+    c.o.position.z += c.dir * c.cur * dt;
+    if (c.o.position.z > SIDE_END - 6) c.o.position.z = BUILD_Z + 8;
+    if (c.o.position.z < BUILD_Z + 8) c.o.position.z = SIDE_END - 6;
+  });
 }
 
 /* ---------- main loop ---------- */
@@ -2833,9 +2868,10 @@ window.addEventListener('orientationchange', function () { setTimeout(resize, 25
 
 buildCity();
 
-/* ---------- one side street off the Corniche (layout prototype) ---------- */
-var SIDE_X = 0, SIDE_HW = 6.5, SIDE_END = 74;
-function buildSideStreet() {
+/* ---------- side streets turning off the Corniche ---------- */
+var SIDE_HW = 6.5, SIDE_END = 74;
+var SIDES = [-75, 0, 150];
+function buildSideStreet(SIDE_X) {
   var R = new Builder(), B = new Builder(), G = new Builder(), MK = new Builder();
   var midZ = (BUILD_Z + SIDE_END) / 2, len = SIDE_END - BUILD_Z;
 
@@ -2904,12 +2940,13 @@ function buildSideStreet() {
   if (G.p.length) { var gm = G.mesh(glowMat); gm.frustumCulled = false; scene.add(gm); }
 }
 
-buildSideStreet();
+SIDES.forEach(function (sx) { buildSideStreet(sx); });
 buildLandmarks();
 buildLampFx();
 buildReflector();
 spawnPeople(30);
-spawnSidePeople(7);
+spawnSidePeople(4);
+spawnSideTraffic();
 spawnTraffic();
 resize();
 buildComposer();
