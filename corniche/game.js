@@ -499,10 +499,12 @@
     var spin = speed * dt * 2.2;
     for (var i = 0; i < wheels.length; i++) wheels[i].rotation.x += spin;
 
-    /* chase camera */
-    var back = new T.Vector3(-Math.sin(heading), 0, -Math.cos(heading)).multiplyScalar(5.8 + Math.abs(speed) * 0.06);
-    var side = new T.Vector3(Math.cos(heading), 0, -Math.sin(heading)).multiplyScalar(1.15);
-    var want = new T.Vector3(pos.x + back.x + side.x, 2.85 + Math.abs(speed) * 0.018, pos.z + back.z + side.z);
+    /* chase camera (pulled back on portrait screens so the tuk does not fill the frame) */
+    var port = Math.min(1, camera.aspect / 1.2);
+    var backD = (5.8 + Math.abs(speed) * 0.06) * (1 + (1 - port) * 0.85);
+    var back = new T.Vector3(-Math.sin(heading), 0, -Math.cos(heading)).multiplyScalar(backD);
+    var side = new T.Vector3(Math.cos(heading), 0, -Math.sin(heading)).multiplyScalar(1.15 * (0.6 + port * 0.4));
+    var want = new T.Vector3(pos.x + back.x + side.x, 2.85 + Math.abs(speed) * 0.018 + (1 - port) * 1.1, pos.z + back.z + side.z);
     camera.position.lerp(want, 1 - Math.pow(0.001, dt));
     var look = new T.Vector3(pos.x + Math.sin(heading) * 5.0, 1.5, pos.z + Math.cos(heading) * 5.0);
     camera.lookAt(look);
