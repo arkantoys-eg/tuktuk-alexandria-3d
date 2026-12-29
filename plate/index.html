@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b1520">
+<title>تروسيكل على كورنيش إسكندرية — بروتوتايب</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--plate:url(plate.jpg)}
+html,body{width:100%;height:100%;overflow:hidden;background:#0b1520;font-family:"Segoe UI",Tahoma,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+#stage{position:fixed;inset:0;overflow:hidden;background:#0b1520}
+#plate{position:absolute;background-image:var(--plate);background-size:100% 100%;will-change:transform}
+#waves,#waves2{position:absolute;pointer-events:none;mix-blend-mode:screen}
+#waves{opacity:.26}
+#waves2{opacity:.13}
+#sun{position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 95% at 6% 4%,rgba(255,230,180,.24),rgba(255,200,130,.09) 34%,rgba(255,170,90,0) 64%)}
+#warm{position:absolute;inset:0;pointer-events:none;background:linear-gradient(200deg,rgba(255,196,130,.10),rgba(255,150,70,.04) 45%,rgba(255,170,90,0))}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+#hud{position:absolute;left:8px;bottom:8px;display:flex;gap:6px;align-items:center;direction:rtl}
+.badge{background:rgba(8,20,28,.5);border:1px solid rgba(255,255,255,.18);border-radius:9px;color:#eaf6ff;padding:4px 8px;font-size:11px;backdrop-filter:blur(3px)}
+#spd{font-variant-numeric:tabular-nums;min-width:62px;text-align:center}
+#note{position:absolute;right:8px;top:8px;max-width:34%;font-size:10px;line-height:1.4;color:#e2eff8;background:rgba(8,20,28,.42);border:1px solid rgba(255,255,255,.14);border-radius:8px;padding:4px 7px;direction:rtl}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="plate"></div>
+  <div id="waves"></div>
+  <div id="waves2"></div>
+  <canvas id="gl"></canvas>
+  <div id="sun"></div>
+  <div id="warm"></div>
+  <div id="note">بروتوتايب: الصورة خلفية، والتروسيكل مجسم ماشي على الطريق</div>
+  <div id="hud">
+    <div class="badge" id="spd">0 كم/س</div>
+    <div class="badge">كورنيش إسكندرية</div>
+  </div>
+</div>
+<script src="three.min.js"></script>
+<script src="GLTFLoader.js"></script>
+<script>
+(function () {
+  'use strict';
+  var T = window.THREE;
+
+  /* ---------- the plate ---------- */
+  var IMG_W = 1280, IMG_H = 853;
+
+  /* the near carriageway of the Corniche, traced on the photo (u,v fractions) */
+  var ROAD = [
+    [0.800, 1.020],
+    [0.795, 0.945],
+    [0.791, 0.881],
+    [0.790, 0.866],
+    [0.788, 0.840],
+    [0.783, 0.795],
+    [0.782, 0.740],
+    [0.783, 0.701],
+    [0.777, 0.668],
+    [0.776, 0.632],
+    [0.777, 0.593],
+    [0.771, 0.548],
+    [0.762, 0.530],
+    [0.752, 0.512],
+    [0.742, 0.494],
+    [0.728, 0.476],
+    [0.712, 0.458],
+    [0.694, 0.442],
+    [0.672, 0.428],
+    [0.648, 0.416],
+    [0.625, 0.404],
+    [0.606, 0.394]
+  ];
+
+  /* water polygon for the wave shimmer (image fractions) */
+  var SEA = [
+    [0.000, 0.262], [0.070, 0.288], [0.150, 0.318], [0.235, 0.345],
+    [0.300, 0.360], [0.360, 0.392], [0.410, 0.440], [0.455, 0.505],
+    [0.505, 0.590], [0.552, 0.680], [0.598, 0.780], [0.640, 0.885],
+    [0.668, 1.000], [0.000, 1.000]
+  ];
+
+  var stage = document.getElementById('stage');
+  var plate = document.getElementById('plate');
+  var canvas = document.getElementById('gl');
+  var spdEl = document.getElementById('spd');
+  var w1 = document.getElementById('waves'), w2 = document.getElementById('waves2');
+
+  var W = 1, H = 1, fit = { s: 1, w: 0, h: 0 };
+  var view = { left: 0, top: 0, zoom: 1, ax: 0, ay: 0 };
+
+  function measure() {
+    W = stage.clientWidth; H = stage.clientHeight;
+    var s = Math.max(W / IMG_W, H / IMG_H);     /* fill the screen, crop the overflow */
+    fit.s = s; fit.w = IMG_W * s; fit.h = IMG_H * s;
+    view.ax = W * 0.50; view.ay = H * 0.62;     /* where the tuk sits on screen */
+    apply();
+  }
+  function apply() {
+    plate.style.left = view.left + 'px';
+    plate.style.top = view.top + 'px';
+    plate.style.width = fit.w + 'px';
+    plate.style.height = fit.h + 'px';
+    var ox = (view.ax - view.left).toFixed(1) + 'px', oy = (view.ay - view.top).toFixed(1) + 'px';
+    plate.style.transformOrigin = ox + ' ' + oy;
+    plate.style.transform = 'scale(' + view.zoom.toFixed(4) + ')';
+    [w1, w2].forEach(function (el) {
+      el.style.left = view.left + 'px'; el.style.top = view.top + 'px';
+      el.style.width = fit.w + 'px'; el.style.height = fit.h + 'px';
+      el.style.transformOrigin = ox + ' ' + oy;
+      el.style.transform = 'scale(' + view.zoom.toFixed(4) + ')';
+    });
+  }
+  function rawScreen(u, v) {
+    return [view.left + u * fit.w, view.top + v * fit.h];
+  }
+  function screenOf(u, v) {                    /* with the follow zoom applied */
+    var p = rawScreen(u, v);
+    return [view.ax + (p[0] - view.ax) * view.zoom, view.ay + (p[1] - view.ay) * view.zoom];
+  }
+
+  /* ---------- wave shimmer, clipped to the water ---------- */
+  function rippleCanvas(size, count, alpha) {
+    var c = document.createElement('canvas');
+    c.width = c.height = size;
+    var x = c.getContext('2d');
+    for (var i = 0; i < count; i++) {
+      var cx = Math.random() * size, cy = Math.random() * size;
+      var r = 6 + Math.random() * 26;
+      x.strokeStyle = 'rgba(255,255,255,' + (alpha * (0.35 + Math.random() * 0.65)).toFixed(3) + ')';
+      x.lineWidth = 1 + Math.random() * 2.2;
+      x.beginPath();
+      x.ellipse(cx, cy, r, r * (0.16 + Math.random() * 0.16), 0, 0, Math.PI * 2);
+      x.stroke();
+    }
+    return c.toDataURL('image/png');
+  }
+  var seaClip = 'polygon(' + SEA.map(function (p) {
+    return (p[0] * 100).toFixed(2) + '% ' + (p[1] * 100).toFixed(2) + '%';
+  }).join(',') + ')';
+  [w1, w2].forEach(function (el, i) {
+    el.style.clipPath = seaClip;
+    el.style.webkitClipPath = seaClip;
+    el.style.backgroundImage = 'url(' + rippleCanvas(256, i ? 90 : 150, i ? 0.22 : 0.30) + ')';
+    el.style.backgroundRepeat = 'repeat';
+    el.style.backgroundSize = (i ? 210 : 150) + 'px ' + (i ? 160 : 120) + 'px';
+  });
+
+  /* ---------- three.js overlay ---------- */
+  var renderer = new T.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setClearColor(0x000000, 0);
+  if (T.sRGBEncoding !== undefined) renderer.outputEncoding = T.sRGBEncoding;
+
+  var FOV = 30, tanHalf = Math.tan(FOV * Math.PI / 360);
+  var scene = new T.Scene();
+  var camera = new T.PerspectiveCamera(FOV, 1, 0.5, 4000);
+  camera.lookAt(0, 0, -1);
+  scene.add(new T.AmbientLight(0xbfd4e6, 0.62));
+  var sunLight = new T.DirectionalLight(0xffe0b0, 0.95);
+  sunLight.position.set(-6, 9, 7);
+  scene.add(sunLight);
+  var bounce = new T.DirectionalLight(0xffc98a, 0.28);
+  bounce.position.set(5, 2, -6);
+  scene.add(bounce);
+
+  function place(obj, sx, sy, wantPx, zJitter) {
+    var d = wantPx > 0 ? (H / 2) / (tanHalf * wantPx) : 100;
+    if (zJitter) d *= zJitter;
+    var ndcX = (sx / W) * 2 - 1;
+    var ndcY = 1 - (sy / H) * 2;
+    var halfH = tanHalf * d, halfW = halfH * (W / H);
+    obj.position.set(ndcX * halfW, ndcY * halfH, -d);
+    return d;
+  }
+
+  /* ---------- models ---------- */
+  var NAT_CAR = 1.52;
+  function mat(hex) { return new T.MeshLambertMaterial({ color: hex }); }
+  function bx(w, h, d, color, x, y, z) {
+    var m = new T.Mesh(new T.BoxGeometry(w, h, d), mat(color));
+    m.position.set(x || 0, y || 0, z || 0);
+    return m;
+  }
+
+  function makeTuk() {
+    var g = new T.Group();
+    var body = new T.Group();
+    var yellow = 0xf2c218, dark = 0x22262a, glass = 0x9fc7d8, red = 0xb03a2e;
+    body.add(bx(1.34, 0.34, 2.62, yellow, 0, 0.52, 0));
+    body.add(bx(1.26, 0.52, 1.06, yellow, 0, 0.92, 0.62));
+    body.add(bx(1.30, 0.10, 2.70, red, 0, 0.36, 0));
+    body.add(bx(1.16, 0.62, 1.34, yellow, 0, 0.94, -0.62));
+    body.add(bx(1.02, 0.30, 1.10, 0x2b2f33, 0, 1.06, -0.60));
+    body.add(bx(1.18, 0.30, 0.08, 0xd8cfae, 0, 1.12, -1.24));
+    body.add(bx(1.10, 0.44, 0.06, glass, 0, 1.16, 1.14));
+    body.add(bx(0.06, 0.40, 0.90, glass, 0.64, 1.14, 0.62));
+    body.add(bx(0.06, 0.40, 0.90, glass, -0.64, 1.14, 0.62));
+    body.add(bx(1.30, 0.09, 1.52, yellow, 0, 1.72, -0.60));
+    [[-0.60, -1.28], [0.60, -1.28], [-0.60, 0.02], [0.60, 0.02]].forEach(function (p) {
+      body.add(bx(0.08, 0.62, 0.08, dark, p[0], 1.40, p[1]));
+    });
+    body.add(bx(1.20, 0.26, 0.18, 0xe9e2d2, 0, 0.62, 1.34));
+    body.add(bx(0.24, 0.16, 0.06, 0xfff2c0, 0.42, 0.80, 1.36));
+    body.add(bx(0.24, 0.16, 0.06, 0xfff2c0, -0.42, 0.80, 1.36));
+    body.add(bx(1.38, 0.09, 1.40, red, 0, 0.66, -0.10));
+    /* the driver: head + shoulders + cap, seen from behind */
+    body.add(bx(0.46, 0.52, 0.34, 0x2f7fc1, 0, 1.28, 0.66));
+    var head = new T.Mesh(new T.IcosahedronGeometry(0.19, 1), mat(0xd7a06b));
+    head.position.set(0, 1.70, 0.62);
+    body.add(head);
+    body.add(bx(0.42, 0.10, 0.42, 0xe8e2d2, 0, 1.86, 0.62));
+
+    var wheels = [];
+    [[0.66, 0.86], [-0.66, 0.86], [0.66, -0.86], [-0.66, -0.86]].forEach(function (p) {
+      var w = new T.Mesh(new T.CylinderGeometry(0.30, 0.30, 0.16, 12), mat(0x1b1e21));
+      w.rotation.z = Math.PI / 2;
+      w.position.set(p[0], 0.30, p[1]);
+      wheels.push(w);
+      body.add(w);
+    });
+    g.add(body);
+    g.userData = { body: body, wheels: wheels };
+    return g;
+  }
+
+  function makeCar(color) {
+    var g = new T.Group();
+    g.add(bx(1.72, 0.52, 3.90, color, 0, 0.52, 0));
+    g.add(bx(1.52, 0.46, 1.90, color, 0, 0.98, -0.18));
+    g.add(bx(1.54, 0.30, 0.06, 0x25333d, 0, 1.00, 0.78));
+    g.add(bx(1.54, 0.30, 0.06, 0x25333d, 0, 1.00, -1.14));
+    g.add(bx(1.44, 0.22, 0.10, 0xf2ead2, 0, 0.62, 1.96));
+    return g;
+  }
+
+  function shadowTex() {
+    var c = document.createElement('canvas');
+    c.width = c.height = 128;
+    var x = c.getContext('2d');
+    var gr = x.createRadialGradient(64, 64, 4, 64, 64, 62);
+    gr.addColorStop(0, 'rgba(0,0,0,.55)');
+    gr.addColorStop(0.55, 'rgba(0,0,0,.26)');
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = gr;
+    x.fillRect(0, 0, 128, 128);
+    return new T.CanvasTexture(c);
+  }
+  var SHADOW = shadowTex();
+  function makeShadow() {
+    return new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({
+      map: SHADOW, transparent: true, depthWrite: false, color: 0x000000
+    }));
+  }
+
+  /* ---------- path maths ---------- */
+  var SEG = [], TOTAL = 0;
+  for (var i = 1; i < ROAD.length; i++) {
+    var dx = (ROAD[i][0] - ROAD[i - 1][0]) * IMG_W;
+    var dy = (ROAD[i][1] - ROAD[i - 1][1]) * IMG_H;
+    var len = Math.sqrt(dx * dx + dy * dy);
+    SEG.push({ a: ROAD[i - 1], b: ROAD[i], len: len, at: TOTAL });
+    TOTAL += len;
+  }
+  function roadAt(t) {
+    var d = Math.max(0, Math.min(1, t)) * TOTAL;
+    for (var i = 0; i < SEG.length; i++) {
+      var s = SEG[i];
+      if (d <= s.at + s.len || i === SEG.length - 1) {
+        var k = Math.max(0, Math.min(1, (d - s.at) / s.len));
+        return {
+          u: s.a[0] + (s.b[0] - s.a[0]) * k,
+          v: s.a[1] + (s.b[1] - s.a[1]) * k,
+          du: s.b[0] - s.a[0],
+          dv: s.b[1] - s.a[1]
+        };
+      }
+    }
+    return { u: ROAD[0][0], v: ROAD[0][1], du: 0, dv: 1 };
+  }
+  function sizeAt(t) {
+    var k0 = 0.150, k1 = 0.032;
+    return k0 * Math.pow(k1 / k0, t);
+  }
+
+  /* ---------- actors ---------- */
+  var NAT_TUK = 1.94;
+  var tuk = new T.Group();
+  var tukWheels = [];
+  scene.add(tuk);
+  (function loadTuk() {
+    fetch('tuk.glb').then(function (r) { return r.arrayBuffer(); }).then(function (ab) {
+    new T.GLTFLoader().parse(ab, '', function (gltf) {
+      var m = gltf.scene;
+      m.traverse(function (o) {
+        if (o.isMesh) {
+          var src = o.material || {};
+          var nm = new T.MeshLambertMaterial({
+            color: src.color ? src.color.clone() : new T.Color(0xffffff),
+            map: src.map || null
+          });
+          if (src.map) { nm.map.encoding = T.sRGBEncoding; nm.map.anisotropy = 2; }
+          if (src.transparent) { nm.transparent = true; nm.opacity = src.opacity; }
+          if (src.name && /glass/.test(src.name)) { nm.transparent = true; nm.opacity = 0.42; }
+          o.material = nm;
+        }
+        if (/^tuk-tuk_wheel/.test(o.name)) tukWheels.push(o);
+      });
+      /* driver: head + shoulders on the front seat */
+      var drv = new T.Group();
+      var torso = new T.Mesh(new T.BoxGeometry(0.40, 0.52, 0.30), mat(0x2f6fa8));
+      torso.position.set(0, 1.06, 0.52); drv.add(torso);
+      var head = new T.Mesh(new T.IcosahedronGeometry(0.17, 1), mat(0xd8a273));
+      head.position.set(0, 1.44, 0.50); drv.add(head);
+      var cap = new T.Mesh(new T.BoxGeometry(0.34, 0.08, 0.34), mat(0xece6d6));
+      cap.position.set(0, 1.56, 0.50); drv.add(cap);
+      m.add(drv);
+      tuk.add(m);
+      window.__tukReady = true;
+    }, function (e) { window.__tukErr = String(e && e.message || e); });
+    }).catch(function (e) { window.__tukErr = String(e && e.message || e); });
+  })();
+  var tukShadow = makeShadow();
+  scene.add(tukShadow);
+
+  var CARS = [];
+  var CAR_COLORS = [0xf2f2f2, 0x2f7fc1, 0xc0392b, 0x2c3e50, 0xf5c518, 0x7f8c8d, 0x27ae60, 0xe8e2d2];
+  for (var i = 0; i < 9; i++) {
+    var car = makeCar(CAR_COLORS[i % CAR_COLORS.length]);
+    var sh = makeShadow();
+    scene.add(car); scene.add(sh);
+    CARS.push({
+      o: car, sh: sh,
+      t: 0.30 + Math.random() * 0.62,
+      dir: Math.random() < 0.5 ? 1 : -1,
+      lane: 0.8 + Math.random() * 1.3,
+      spd: 0.010 + Math.random() * 0.014
+    });
+  }
+
+  function resize() {
+    measure();
+    camera.aspect = W / H;
+    camera.updateProjectionMatrix();
+    renderer.setSize(W, H, false);
+  }
+  window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', function () { setTimeout(resize, 250); });
+
+  /* ---------- loop ---------- */
+  var t = 0.03, last = performance.now(), clock = 0, waveA = 0, waveB = 0;
+
+  function tick(now) {
+    var dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    clock += dt;
+
+    t += dt * 0.030;
+    if (t > 1.0) t = 0.02;
+
+    var p = roadAt(t);
+
+    /* follow: slide the plate so the tuk stays at the anchor, then zoom around it */
+    var leftBase = (W - fit.w) / 2, topBase = (H - fit.h) / 2;
+    var rawX = leftBase + p.u * fit.w, rawY = topBase + p.v * fit.h;
+    view.left = Math.max(W - fit.w, Math.min(0, leftBase + (view.ax - rawX)));
+    view.top = Math.max(H - fit.h, Math.min(0, topBase + (view.ay - rawY)));
+    view.zoom = 1 + 0.30 * Math.max(0, t - 0.25) / 0.75;
+    apply();
+
+    var sc = screenOf(p.u, p.v);
+    var k = sizeAt(t) * view.zoom;
+    var wantPx = k * fit.h;
+
+    /* heading from the road tangent on screen; the plate's downward angle is faked */
+    var p2 = roadAt(Math.min(1, t + 0.008));
+    var sc2 = screenOf(p2.u, p2.v);
+    var ang = Math.atan2(sc2[0] - sc[0], -(sc2[1] - sc[1]));
+    tuk.rotation.order = 'YXZ';
+    tuk.rotation.set(0, ang, 0);
+    place(tuk, sc[0], sc[1], wantPx);
+    tuk.scale.setScalar(1 / NAT_TUK);
+    var spin = clock * 11;
+    for (var wi = 0; wi < tukWheels.length; wi++) tukWheels[wi].rotation.x = spin;
+    tuk.position.y += Math.sin(clock * 7.5) * wantPx * 0.005;
+
+    place(tukShadow, sc[0], sc[1] + wantPx * 0.02, wantPx, 1.02);
+    tukShadow.scale.set(wantPx * 1.35, wantPx * 0.46, 1);
+    tukShadow.material.opacity = 0.6;
+
+    CARS.forEach(function (c) {
+      c.t += c.dir * c.spd * dt;
+      if (c.t > 0.99) c.t = 0.02;
+      if (c.t < 0.01) c.t = 0.98;
+      var q = roadAt(c.t);
+      var q2 = roadAt(Math.min(1, c.t + 0.004));
+      var s1 = screenOf(q.u, q.v);
+      var s2 = screenOf(q2.u, q2.v);
+      var tx = s2[0] - s1[0], ty = s2[1] - s1[1];
+      var tl = Math.sqrt(tx * tx + ty * ty) || 1;
+      var nx = -ty / tl, ny = tx / tl;
+      var ch = sizeAt(c.t) * view.zoom * fit.h * 0.30;
+      var off = c.lane * ch * 0.5;
+      var cs = [s1[0] + nx * off, s1[1] + ny * off];
+      place(c.o, cs[0], cs[1], ch);
+      c.o.scale.setScalar(1 / NAT_CAR);
+      c.o.rotation.order = 'YXZ';
+      c.o.rotation.set(0, Math.atan2(tx * c.dir, -ty * c.dir), 0);
+      c.o.rotation.x = -0.10;
+      place(c.sh, cs[0], cs[1] + ch * 0.02, ch, 1.02);
+      c.sh.scale.set(ch * 1.5, ch * 0.5, 1);
+      c.sh.material.opacity = 0.5;
+    });
+
+    waveA -= dt * 13; waveB -= dt * 7;
+    w1.style.backgroundPosition = waveA.toFixed(1) + 'px ' + (waveA * 0.35).toFixed(1) + 'px';
+    w2.style.backgroundPosition = waveB.toFixed(1) + 'px ' + (waveB * 0.5).toFixed(1) + 'px';
+
+    spdEl.textContent = Math.round(26 + 8 * Math.sin(clock * 0.55)) + ' كم/س';
+
+    renderer.render(scene, camera);
+    requestAnimationFrame(tick);
+  }
+
+  window.__plate = {
+    get t() { return t; },
+    set t(v) { t = v; },
+    get zoom() { return view.zoom; },
+    get cars() { return CARS.length; },
+    road: ROAD,
+    screenOf: function(u,v){ return screenOf(u,v); },
+    get tukReady() { return !!window.__tukReady; },
+    get fit() { return { w: fit.w, h: fit.h, left: view.left, top: view.top }; },
+    ready: true
+  };
+
+  resize();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
