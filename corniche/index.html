@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1a2a3a">
+<title>كورنيش إسكندرية 3D — بروتوتايب</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#0d1b26;
+    font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;
+    -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+  #gl{display:block;width:100%;height:100%}
+  .hud{position:fixed;color:#fff;direction:rtl}
+  #note{top:10px;right:10px;left:10px;max-width:420px;margin:auto;
+    background:rgba(12,26,38,.62);border:1px solid rgba(255,255,255,.16);
+    border-radius:12px;padding:7px 11px;font-size:12.5px;line-height:1.5;text-align:center;
+    backdrop-filter:blur(6px)}
+  #spd{bottom:18px;right:16px;background:rgba(12,26,38,.6);border:1px solid rgba(255,255,255,.16);
+    border-radius:12px;padding:6px 12px;font-size:15px;font-weight:600;letter-spacing:.5px}
+  #pad{position:fixed;bottom:0;left:0;right:0;height:190px;pointer-events:none}
+  .btn{position:absolute;bottom:26px;width:78px;height:78px;border-radius:50%;
+    background:rgba(255,255,255,.14);border:1.5px solid rgba(255,255,255,.35);
+    color:#fff;font-size:26px;display:flex;align-items:center;justify-content:center;
+    pointer-events:auto;backdrop-filter:blur(4px)}
+  .btn:active{background:rgba(255,255,255,.32)}
+  #bL{left:20px} #bR{left:110px}
+  #bG{right:20px;width:92px;height:92px;font-size:15px;font-weight:700}
+  #bB{right:126px;font-size:14px}
+  #load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    background:#0d1b26;color:#cfe4f5;font-size:14px;z-index:9;transition:opacity .5s}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="load">بيحمّل الكورنيش…</div>
+<div id="note" class="hud">بروتوتايب: كورنيش مجسم — سوّق بالتروسيكل</div>
+<div id="spd" class="hud">0 كم/س</div>
+<div id="pad">
+  <div class="btn" id="bL">◀</div>
+  <div class="btn" id="bR">▶</div>
+  <div class="btn" id="bB">فرامل</div>
+  <div class="btn" id="bG">بنزين</div>
+</div>
+<script src="../plate/three.min.js"></script>
+<script src="../plate/GLTFLoader.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
